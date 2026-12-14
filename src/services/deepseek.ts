@@ -153,7 +153,7 @@ export async function codeAction(
     fix:      `Fix all bugs:\n\n${code}`,
     refactor: `Refactor:\n\n${code}`,
   };
-  const model = (type === 'fix' || type === 'refactor') ? 'deepseek-coder' : 'deepseek-chat';
+  const model = 'deepseek-chat';
   const sys   = contextPrompt ? `${contextPrompt}\n\n${sysMap[type]}` : sysMap[type];
   const data  = await deepseekChat(model, [
     { role: 'system', content: sys },
@@ -196,7 +196,7 @@ export async function generate(
     ? `${projectCtx}\n\nGenerate production-ready ${language} code. No markdown fences, no preamble, just code.`
     : `You are an expert ${language} developer. Write clean, production-ready code. No markdown fences, no explanation.`;
 
-  const data = await deepseekChat('deepseek-coder', [
+  const data = await deepseekChat('deepseek-chat', [
     { role: 'system', content: sys },
     { role: 'user',   content: prompt },
   ], 2500);
@@ -223,7 +223,7 @@ Requirements:
 Return ONLY the test code — no markdown fences, no explanation.`;
 
   const ctx  = projectCtx ? `${projectCtx}\n\n` : '';
-  const data = await deepseekChat('deepseek-coder', [
+  const data = await deepseekChat('deepseek-chat', [
     { role: 'system', content: sys },
     { role: 'user',   content: `${ctx}Write tests for file: ${fileName}\n\n${code}` },
   ], 3500);
@@ -298,7 +298,7 @@ CRITICAL: Return ONLY valid JSON in this EXACT format — nothing before or afte
 No markdown, no explanation, no code fences around the JSON.`;
 
   console.log('[Scaffold] Sending to DeepSeek, maxTokens: 4000');
-  const data = await deepseekChat('deepseek-coder', [
+  const data = await deepseekChat('deepseek-chat', [
     { role: 'system', content: sys },
     { role: 'user',   content: `${ctx}Scaffold a '${scaffoldType}' module for '${name}' in ${language}.\n\nRequirements:\n${description}\n\nGenerate all necessary files with complete, working code following the project's conventions.` },
   ], 4000);
@@ -336,7 +336,7 @@ CRITICAL: Return ONLY valid JSON — nothing else:
 {"files":[{"path":"original/path","content":"refactored code","summary":"what changed"}]}
 Return ALL files including unchanged ones. No markdown.`;
 
-  const data = await deepseekChat('deepseek-coder', [
+  const data = await deepseekChat('deepseek-chat', [
     { role: 'system', content: sys },
     { role: 'user',   content: `${ctx}Refactor instruction: ${instruction}\n\n${fileList}` },
   ], 8000);

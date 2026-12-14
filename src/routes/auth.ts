@@ -1,16 +1,16 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
-import { v4 as uuid } from 'uuid';
 import jwt from 'jsonwebtoken';
 import { db } from '../services/db';
 import { authenticate } from '../middleware/authenticate';
+import { getSecrets } from '../services/config';
 
 export const authRouter = Router();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'change-me';
-const OTP_SECRET = process.env.OTP_SECRET || JWT_SECRET;
 const OTP_TTL_MINUTES = 10;
 const OTP_ATTEMPT_LIMIT = 5;
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const OTP_MAX_PER_HOUR = 5;
 
 function isGmailEmail(email: string) {
   return /^[^\s@]+@gmail\.com$/i.test(email.trim());
@@ -27,8 +27,14 @@ function generateOtp() {
 function hashOtp(email: string, otp: string) {
   return crypto
     .createHash('sha256')
-    .update(`${normalizeEmail(email)}:${otp}:${OTP_SECRET}`)
+    .update(`${normalizeEmail(email)}:${otp}:${getSecrets().otpSecret}`)
     .digest('hex');
+}
+
+function safeEqualHex(a: string, b: string) {
+  const ab = Buffer.from(String(a), 'utf8');
+  const bb = Buffer.from(String(b), 'utf8');
+  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
 function createApiKey() {
@@ -349,17 +355,43 @@ async function requestOtp(req: Request, res: Response) {
   }
 
   try {
+    // Per-email limits so the OTP endpoint can't be used to flood an inbox.
+    const recent = await db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 hour')::int AS last_hour,
+         MAX(created_at) AS last_sent
+       FROM auth_otps WHERE email=$1`,
+      [email]
+    );
+    const lastSent = recent.rows[0]?.last_sent ? new Date(recent.rows[0].last_sent).getTime() : 0;
+    const waitSeconds = Math.ceil((lastSent + OTP_RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000);
+    if (waitSeconds > 0) {
+      return res.status(429).json({ error: `Please wait ${waitSeconds}s before requesting another code.` });
+    }
+    if ((recent.rows[0]?.last_hour || 0) >= OTP_MAX_PER_HOUR) {
+      return res.status(429).json({ error: 'Too many codes requested. Try again in an hour.' });
+    }
+
+    // Only the newest code should work.
+    await db.query('UPDATE auth_otps SET consumed_at=NOW() WHERE email=$1 AND consumed_at IS NULL', [email]);
+
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
     const otpHash = hashOtp(email, otp);
 
-    await db.query(
+    const inserted = await db.query(
       `INSERT INTO auth_otps (email, name, otp_hash, expires_at)
-       VALUES ($1, $2, $3, $4)`,
+       VALUES ($1, $2, $3, $4) RETURNING id`,
       [email, name || null, otpHash, expiresAt]
     );
 
-    await sendOtpEmail(email, name || undefined, otp);
+    try {
+      await sendOtpEmail(email, name || undefined, otp);
+    } catch (mailError) {
+      // Don't count a code the user never received against their cooldown.
+      await db.query('DELETE FROM auth_otps WHERE id=$1', [inserted.rows[0].id]).catch(() => {});
+      throw mailError;
+    }
 
     res.json({
       success: true,
@@ -412,7 +444,7 @@ async function verifyOtp(req: Request, res: Response) {
     }
 
     const expectedHash = hashOtp(email, code);
-    if (expectedHash !== otp.otp_hash) {
+    if (!safeEqualHex(expectedHash, otp.otp_hash)) {
       await db.query('UPDATE auth_otps SET attempts = attempts + 1 WHERE id=$1', [otp.id]);
       return res.status(400).json({ error: 'Invalid verification code.' });
     }
@@ -451,7 +483,7 @@ async function verifyOtp(req: Request, res: Response) {
         );
       }
     } else {
-      userId = uuid();
+      userId = crypto.randomUUID();
       apiKey = createApiKey();
       plan = 'free';
       createdNewUser = true;
@@ -463,7 +495,7 @@ async function verifyOtp(req: Request, res: Response) {
       );
     }
 
-    const token = jwt.sign({ userId }, JWT_SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ userId }, getSecrets().jwtSecret, { expiresIn: '30d' });
 
     if (createdNewUser) {
       void sendSetupEmail(email, name || email.split('@')[0]).catch((mailError) => {

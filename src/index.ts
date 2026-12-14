@@ -9,10 +9,10 @@ import { aiRouter }      from './routes/ai';
 import { authRouter }    from './routes/auth';
 import { billingRouter } from './routes/billing';
 import { adminRouter }   from './routes/admin';
-import { filesRouter }   from './routes/files';
 import { rateLimiter }   from './middleware/rateLimiter';
 import { authenticate }  from './middleware/authenticate';
 import { initDb }        from './services/db';
+import { getSecrets }    from './services/config';
 
 const app  = express();
 const PORT = process.env.PORT || 4000;
@@ -29,7 +29,6 @@ app.use(rateLimiter);
 app.use('/v1/auth',    authRouter);
 app.use('/v1/billing', authenticate, billingRouter);
 app.use('/v1/admin',   authenticate, adminRouter);
-app.use('/v1/files',   authenticate, filesRouter);
 app.use('/v1',         authenticate, aiRouter);
 
 // ── Health check ──────────────────────────────────────────────────────────────
@@ -46,6 +45,7 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 // ── Start: init DB tables THEN listen ────────────────────────────────────────
 async function start() {
   try {
+    getSecrets(); // fail fast if JWT_SECRET is missing or weak
     await initDb();
     app.listen(PORT, () => {
       console.log(`\n🚀 DevMind server running on http://localhost:${PORT}`);

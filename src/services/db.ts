@@ -97,6 +97,10 @@ export async function initDb() {
     ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'ok';
     ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS used_fallback BOOLEAN DEFAULT false;
     ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS error_message TEXT;
+    ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS fallback_reason TEXT;
+    ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS retry_count INT DEFAULT 0;
+    ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS risk_level TEXT;
+    ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS verifier_failed INT DEFAULT 0;
     ALTER TABLE payments ADD COLUMN IF NOT EXISTS currency TEXT DEFAULT 'INR';
     ALTER TABLE payments ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'completed';
     ALTER TABLE ai_preferences ADD COLUMN IF NOT EXISTS default_intent TEXT DEFAULT 'build';
@@ -115,6 +119,7 @@ export async function initDb() {
     CREATE INDEX IF NOT EXISTS idx_users_email       ON users(email);
     CREATE INDEX IF NOT EXISTS idx_auth_otps_email   ON auth_otps(email, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_payments_user     ON payments(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_payments_order    ON payments(order_id);
     CREATE INDEX IF NOT EXISTS idx_team_memory_scope ON team_memory(scope, is_active);
   `);
 

@@ -200,6 +200,11 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
       ? projectMemory
       : (pref.projectMemory || '');
     const effectiveTemp = Number(pref.preferredTemperature ?? 0.15);
+    // Clients may only send user/assistant turns; the server owns the system prompt.
+    const safeMessages = (Array.isArray(messages) ? messages : [])
+      .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant'))
+      .slice(-40)
+      .map((m: any) => ({ role: m.role, content: String(m.content ?? '').slice(0, 60000) }));
 
     if (stream) {
       res.setHeader('Content-Type', 'text/event-stream');
@@ -209,7 +214,7 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
       res.write(': ping\n\n');
 
       const dataStream = await DS.chat(
-        messages || [],
+        safeMessages,
         language || 'typescript',
         true,
         effectiveIntent,
@@ -259,7 +264,7 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
       req.on('close', () => { try { dataStream.destroy(); } catch {} });
     } else {
       const data  = await DS.chat(
-        messages || [],
+        safeMessages,
         language || 'typescript',
         false,
         effectiveIntent,

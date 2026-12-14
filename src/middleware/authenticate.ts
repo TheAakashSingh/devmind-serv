@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { db } from '../services/db';
-
-const SECRET = process.env.JWT_SECRET || 'change-me';
+import { getSecrets } from '../services/config';
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   const bearer = req.headers.authorization?.replace('Bearer ', '').trim();
@@ -10,7 +9,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
   try {
     if (bearer) {
-      const payload = jwt.verify(bearer, SECRET) as { userId: string };
+      const payload = jwt.verify(bearer, getSecrets().jwtSecret) as { userId: string };
       // Check user exists and is not banned
       const row = await db.query(
         'SELECT id, COALESCE(banned, false) as banned FROM users WHERE id=$1',

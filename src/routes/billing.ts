@@ -55,48 +55,69 @@ billingRouter.post('/create-order', async (req: Request, res: Response) => {
 });
 
 // ── POST /v1/billing/verify ───────────────────────────────────────────────────
+// The plan, currency and amount come from the Razorpay order we created, never
+// from the request body, so a cheap order can't be used to unlock a pricier plan.
 billingRouter.post('/verify', async (req: Request, res: Response) => {
-  const {
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
-    plan,
-    currency,
-  } = req.body;
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
   const userId = (req as any).userId;
-  if (!PLANS[plan]) return res.status(400).json({ error: 'Invalid plan' });
   if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
     return res.status(400).json({ error: 'Missing payment verification fields' });
   }
-  const cc = String(currency || 'INR').toUpperCase();
-  if (!['INR', 'USD'].includes(cc)) return res.status(400).json({ error: 'Invalid currency' });
-  const amount = cc === 'USD' ? PLANS[plan].usd : PLANS[plan].inr;
 
-  // Verify signature
-  const secret   = process.env.RAZORPAY_KEY_SECRET || '';
-  const body     = `${razorpay_order_id}|${razorpay_payment_id}`;
-  const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
-  if (expected !== razorpay_signature) {
-    return res.status(400).json({ error: 'Invalid payment signature — possible fraud attempt' });
+  const secret = process.env.RAZORPAY_KEY_SECRET || '';
+  if (!secret) return res.status(500).json({ error: 'Payments are not configured.' });
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest('hex');
+  const given = Buffer.from(String(razorpay_signature), 'utf8');
+  const want = Buffer.from(expected, 'utf8');
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+    return res.status(400).json({ error: 'Invalid payment signature' });
   }
 
+  const client = await db.connect();
   try {
-    const existing = await db.query(
-      'SELECT id, status FROM payments WHERE order_id=$1 LIMIT 1',
-      [razorpay_order_id]
+    const order = await getRazorpay().orders.fetch(String(razorpay_order_id));
+    const notes = order?.notes || {};
+    const plan = String(notes.plan || '');
+    const currency = String(order?.currency || notes.currency || '').toUpperCase();
+    if (String(notes.userId || '') !== String(userId)) {
+      return res.status(403).json({ error: 'This order belongs to a different account.' });
+    }
+    if (!PLANS[plan] || !['INR', 'USD'].includes(currency)) {
+      return res.status(400).json({ error: 'Order has an unknown plan or currency.' });
+    }
+    const amount = currency === 'USD' ? PLANS[plan].usd : PLANS[plan].inr;
+    if (Number(order.amount) !== amount) {
+      return res.status(400).json({ error: 'Order amount does not match the plan price.' });
+    }
+    if (order.status !== 'paid' && Number(order.amount_paid || 0) < amount) {
+      return res.status(400).json({ error: 'Payment has not been captured yet.' });
+    }
+
+    await client.query('BEGIN');
+    const existing = await client.query(
+      'SELECT id FROM payments WHERE order_id=$1 OR payment_id=$2 LIMIT 1 FOR UPDATE',
+      [razorpay_order_id, razorpay_payment_id]
     );
-    if (existing.rows.length && existing.rows[0].status === 'completed') {
+    if (existing.rows.length) {
+      await client.query('ROLLBACK');
       return res.json({ success: true, plan, alreadyVerified: true });
     }
-    await db.query('UPDATE users SET plan=$1, updated_at=NOW() WHERE id=$2', [plan, userId]);
-    await db.query(
+    await client.query(
       `INSERT INTO payments (user_id, plan, order_id, payment_id, amount, currency, status, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())`,
-      [userId, plan, razorpay_order_id, razorpay_payment_id, amount, cc, 'completed']
+       VALUES ($1,$2,$3,$4,$5,$6,'completed',NOW())`,
+      [userId, plan, razorpay_order_id, razorpay_payment_id, amount, currency]
     );
+    await client.query('UPDATE users SET plan=$1, updated_at=NOW() WHERE id=$2', [plan, userId]);
+    await client.query('COMMIT');
     res.json({ success: true, plan });
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(500).json({ error: e?.error?.description || e.message || 'Payment verification failed' });
+  } finally {
+    client.release();
   }
 });
 
