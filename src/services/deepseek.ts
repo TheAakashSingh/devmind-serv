@@ -115,6 +115,12 @@ export async function deepseekChat(
   return res.data;
 }
 
+// Raw call for tool-calling (agent) requests.
+export async function deepseekChatRaw(body: Record<string, unknown>) {
+  const res = await http().post('/chat/completions', { ...body, stream: false });
+  return res.data;
+}
+
 // ── Inline autocomplete ───────────────────────────────────────────────────────
 export async function complete(
   prefix: string, suffix: string, language: string,

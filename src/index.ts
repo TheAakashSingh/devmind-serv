@@ -9,7 +9,8 @@ import { aiRouter }      from './routes/ai';
 import { authRouter }    from './routes/auth';
 import { billingRouter } from './routes/billing';
 import { adminRouter }   from './routes/admin';
-import { rateLimiter }   from './middleware/rateLimiter';
+import { agentRouter }   from './routes/agent';
+import { rateLimiter, agentRateLimiter } from './middleware/rateLimiter';
 import { authenticate }  from './middleware/authenticate';
 import { initDb }        from './services/db';
 import { getSecrets }    from './services/config';
@@ -22,13 +23,14 @@ app.set('trust proxy', 1);
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(cors({ origin: process.env.FRONTEND_URL || '*', credentials: true }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use(rateLimiter);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.use('/v1/auth',    authRouter);
 app.use('/v1/billing', authenticate, billingRouter);
 app.use('/v1/admin',   authenticate, adminRouter);
+app.use('/v1/agent',   agentRateLimiter, authenticate, agentRouter);
 app.use('/v1',         authenticate, aiRouter);
 
 // ── Health check ──────────────────────────────────────────────────────────────
