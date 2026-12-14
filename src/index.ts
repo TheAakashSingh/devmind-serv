@@ -10,6 +10,7 @@ import { authRouter }    from './routes/auth';
 import { billingRouter } from './routes/billing';
 import { adminRouter }   from './routes/admin';
 import { agentRouter }   from './routes/agent';
+import { migrateRouter } from './routes/migrate';
 import { rateLimiter, agentRateLimiter } from './middleware/rateLimiter';
 import { authenticate }  from './middleware/authenticate';
 import { initDb }        from './services/db';
@@ -28,6 +29,7 @@ app.use(rateLimiter);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.use('/v1/auth',    authRouter);
+app.use('/v1/migrate', migrateRouter);
 app.use('/v1/billing', authenticate, billingRouter);
 app.use('/v1/admin',   authenticate, adminRouter);
 app.use('/v1/agent',   agentRateLimiter, authenticate, agentRouter);
