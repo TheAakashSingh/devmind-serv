@@ -23,7 +23,16 @@ const PORT = process.env.PORT || 4000;
 app.set('trust proxy', 1);
 
 // ── Middleware ────────────────────────────────────────────────────────────────
-app.use(cors({ origin: process.env.FRONTEND_URL || '*', credentials: true }));
+// Allowed browser origins: FRONTEND_URL plus ALLOWED_ORIGINS (comma separated).
+const allowedOrigins = new Set(
+  [process.env.FRONTEND_URL, ...(process.env.ALLOWED_ORIGINS || '').split(',')]
+    .map((o) => (o || '').trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+);
+app.use(cors({
+  origin: (origin, cb) => cb(null, !origin || allowedOrigins.size === 0 || allowedOrigins.has(origin)),
+  credentials: true,
+}));
 app.use(express.json({ limit: '8mb' }));
 app.use(rateLimiter);
 

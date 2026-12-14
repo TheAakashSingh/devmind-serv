@@ -49,7 +49,7 @@ type MailTheme = {
   ctaText: string;
 };
 
-const COMPANY_NAME = 'SinghJitech';
+const COMPANY_NAME = 'SinghJi Tech';
 const PRODUCT_NAME = 'DevMind AI';
 
 function escapeHtml(value: string) {
@@ -175,7 +175,7 @@ function renderMailTemplate(options: {
 async function sendWelcomeBackEmail(email: string, name: string | undefined) {
   const displayName = name?.trim() || 'there';
   const transport = getMailer();
-  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.in/dashboard';
+  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.singhjitech.com';
   const logoUrl = process.env.BRAND_LOGO_URL || `${dashboardUrl.replace(/\/+$/, '')}/logo.png`;
 
   const html = renderMailTemplate({
@@ -226,7 +226,7 @@ async function sendWelcomeBackEmail(email: string, name: string | undefined) {
 async function sendSetupEmail(email: string, name: string | undefined) {
   const displayName = name?.trim() || 'there';
   const transport = getMailer();
-  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.in/dashboard';
+  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.singhjitech.com';
   const logoUrl = process.env.BRAND_LOGO_URL || `${dashboardUrl.replace(/\/+$/, '')}/logo.png`;
 
   const html = renderMailTemplate({
@@ -304,7 +304,7 @@ async function sendOtpEmail(email: string, name: string | undefined, otp: string
 
   const transporter = getMailer();
   const displayName = name?.trim() || 'there';
-  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.in/dashboard';
+  const dashboardUrl = process.env.DASHBOARD_URL || process.env.FRONTEND_URL || 'https://devmind.singhjitech.com';
   const logoUrl = process.env.BRAND_LOGO_URL || `${dashboardUrl.replace(/\/+$/, '')}/logo.png`;
   const html = renderMailTemplate({
     theme: {
@@ -579,7 +579,7 @@ authRouter.get('/me', authenticate, async (req: Request, res: Response) => {
 authRouter.get('/activity', authenticate, async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
-    const [recent, byAction] = await Promise.all([
+    const [recent, byAction, daily] = await Promise.all([
       db.query(
         `SELECT id, action, model, status, tokens_in, tokens_out, request_ms, created_at
          FROM usage_logs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30`,
@@ -590,8 +590,18 @@ authRouter.get('/activity', authenticate, async (req: Request, res: Response) =>
          AND created_at > NOW() - INTERVAL '7 days' GROUP BY action ORDER BY cnt DESC LIMIT 15`,
         [userId]
       ),
+      // One row per active day for the last year, split into agent vs autocomplete ("tab").
+      db.query(
+        `SELECT TO_CHAR(DATE(created_at), 'YYYY-MM-DD') AS day,
+                COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE action = 'agent')::int AS agent,
+                COUNT(*) FILTER (WHERE action = 'complete')::int AS tab
+         FROM usage_logs WHERE user_id=$1 AND created_at > NOW() - INTERVAL '371 days'
+         GROUP BY DATE(created_at) ORDER BY day`,
+        [userId]
+      ),
     ]);
-    res.json({ recent: recent.rows, byAction: byAction.rows });
+    res.json({ recent: recent.rows, byAction: byAction.rows, daily: daily.rows });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
