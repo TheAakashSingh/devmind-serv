@@ -34,6 +34,10 @@ export const AGENT_TOOLS = [
   fn('delete_file', 'Delete a file from the workspace.', {
     path: str('File path relative to the workspace root'),
   }, ['path']),
+  fn('remember', 'Save a lasting fact to the user\'s local memory: a preference, convention or project decision they stated that should apply to future requests. Do not save secrets or one-off task details.', {
+    content: str('The fact to remember, as one short sentence'),
+    scope: str('"project" for this codebase only (default) or "global" for all projects'),
+  }, ['content']),
   fn('run_command', 'Run a shell command in the workspace (the user must approve it). Use for builds, tests, linters, installs, git status. Avoid long-running servers.', {
     command: str('Shell command to run'),
     cwd: str('Working directory relative to the workspace root (optional)'),
@@ -58,7 +62,8 @@ How you work:
 - Work in as few steps as practical. Batch independent read-only calls in one step.
 - When finished, reply without tool calls: a short summary of what you changed and why, the files touched, and anything the user should check. Use markdown.
 - If the request is a question that needs no changes, answer it directly (reading files first if needed).
-- Never invent secrets or credentials. Never touch .env files with real secrets unless asked.`;
+- Never invent secrets or credentials. Never touch .env files with real secrets unless asked.
+- Follow the project rules and memories below. When the user states a lasting preference or convention ("always…", "we use…", "never…"), save it with remember.`;
 
 const INTENT_RULES: Record<string, string> = {
   build: 'Focus on implementing the feature completely and production-ready.',
@@ -147,7 +152,7 @@ function trimToBudget(msgs: AgentMessage[]): AgentMessage[] {
 
 export async function agentStep(
   messages: AgentMessage[],
-  opts: { intent?: string; projectMemory?: string; teamPolicies?: string; temperature?: number }
+  opts: { intent?: string; projectMemory?: string; teamPolicies?: string; temperature?: number; rules?: string; memories?: string }
 ) {
   const intent = INTENT_RULES[opts.intent || 'build'] ? opts.intent || 'build' : 'build';
   const system = [
@@ -155,6 +160,8 @@ export async function agentStep(
     `\nIntent: ${intent}. ${INTENT_RULES[intent]}`,
     opts.projectMemory ? `\nProject memory from the user:\n${opts.projectMemory.slice(0, 6000)}` : '',
     opts.teamPolicies ? `\nTeam policies:\n${opts.teamPolicies}` : '',
+    opts.rules ? `\n\n<project_rules>\n${opts.rules.slice(0, 12000)}\n</project_rules>` : '',
+    opts.memories ? `\n\n<memories>\n${opts.memories.slice(0, 6000)}\n</memories>` : '',
   ].join('');
   const data = await deepseekChatRaw({
     model: 'deepseek-chat',

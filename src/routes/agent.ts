@@ -52,6 +52,8 @@ agentRouter.post('/step', async (req: Request, res: Response) => {
         ? req.body.projectMemory
         : pref.projectMemory || '',
       teamPolicies,
+      rules: typeof req.body?.rules === 'string' ? req.body.rules : '',
+      memories: typeof req.body?.memories === 'string' ? req.body.memories : '',
     });
 
     res.json({ turnId, ...out, ms: Date.now() - started });
