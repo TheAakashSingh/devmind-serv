@@ -4,8 +4,11 @@ const PLACEHOLDERS = new Set(['', 'change-me', 'change-this-to-a-long-random-sec
 
 function requireSecret(name: string): string {
   const value = (process.env[name] || '').trim();
-  if (PLACEHOLDERS.has(value) || value.length < 32) {
-    throw new Error(`${name} must be set to a random string of at least 32 characters.`);
+  if (PLACEHOLDERS.has(value)) {
+    throw new Error(`${name} is missing or still a placeholder. Set it to a random string of 32+ characters.`);
+  }
+  if (value.length < 32) {
+    console.warn(`[SECURITY] ${name} is shorter than 32 characters. Replace it with a longer random value (openssl rand -hex 32).`);
   }
   return value;
 }
