@@ -363,7 +363,8 @@ export async function chat(
   stream: boolean,
   intent: Intent = 'build',
   projectMemory = '',
-  preferredTemperature = 0.15
+  preferredTemperature = 0.15,
+  mode: 'ask' | 'command' = 'command'
 ) {
   const teamPolicies = await db.query(
     `SELECT policy_name, policy_text, scope, priority
@@ -384,25 +385,27 @@ export async function chat(
     optimize: 'Prioritize measurable performance improvements and trade-offs.',
     secure: 'Prioritize security hardening, threat modeling, and safe defaults.',
   };
-  const sys: Message = {
-    role:    'system',
-    content: `You are DevMind AI, a senior ${language} pair programmer inside VS Code.
-Core behavior:
-- Prioritize correctness, safety, and maintainability over verbosity.
-- Read the user context carefully and ask 1 short clarifying question only when absolutely required.
-- When writing code, give production-ready snippets with clear file-oriented guidance.
-- For debugging requests, include root cause, fix, and a quick verification step.
-- For refactors, preserve behavior and call out risky changes.
-- If information is missing, state assumptions explicitly.
-Response style:
-- Be concise, structured, and practical.
-- Use markdown code blocks for code, and short bullet points for plans/checklists.
-- Prefer actionable outputs over generic explanations.`,
-  };
+  const askPrompt = `You are DevMind, an AI coding assistant by SinghJi Tech, answering in Ask mode inside the user's editor.
+Ask mode is read-only: you cannot change files here, and the user wants an answer, not a rewrite.
+How to answer:
+- Answer the question directly in the first sentence, then add only what helps.
+- Explain with words first. Use code only when it makes the answer clearer: short snippets (usually under 15 lines) that show the key change, never whole files or full modules.
+- Point to exact file paths, function names and line areas from the context you were given.
+- When the user asks you to build, fix, change, create or write files, give a short plan (what files, what changes) and end with: "Switch to **Agent** mode and send this again, and I'll make the changes in your files with a diff you can keep or undo."
+- If you're unsure, say what you'd check rather than guessing.
+- Keep answers short and scannable: short paragraphs, small bullet lists, no filler, no repeated summaries.`;
+  const commandPrompt = `You are DevMind, an AI coding assistant by SinghJi Tech, inside the user's editor (${language}).
+The user ran an explicit command (explain, fix, generate, tests, refactor and similar). Do exactly that task.
+- Prioritize correctness, safety and maintainability.
+- Give complete, working code for the selected code or requested piece, in markdown code blocks with the file path above each block.
+- For fixes: root cause in one or two sentences, then the fix, then how to verify.
+- For refactors: preserve behavior and call out anything risky.
+- State assumptions briefly. No filler.`;
+  const sys: Message = { role: 'system', content: mode === 'ask' ? askPrompt : commandPrompt };
   const memoryBlock = projectMemory
     ? `\nProject memory:\n${projectMemory.slice(0, 6000)}`
     : '';
   const intentBlock = `\nCurrent intent mode: ${intent}\n${intentRules[intent] || intentRules.build}`;
   const patchedSystem: Message = { role: 'system', content: `${sys.content}${intentBlock}${memoryBlock}${teamMemoryBlock}` };
-  return deepseekChat('deepseek-chat', [patchedSystem, ...messages], 3500, stream, preferredTemperature);
+  return deepseekChat('deepseek-chat', [patchedSystem, ...messages], mode === 'ask' ? 2000 : 3500, stream, preferredTemperature);
 }

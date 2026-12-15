@@ -188,7 +188,8 @@ aiRouter.post('/multi-refactor', async (req: Request, res: Response) => {
 
 // ── POST /v1/chat ─────────────────────────────────────────────────────────────
 aiRouter.post('/chat', async (req: Request, res: Response) => {
-  const { messages, language, stream, intent, projectMemory } = req.body;
+  const { messages, language, stream, intent, projectMemory, mode } = req.body;
+  const chatMode: 'ask' | 'command' = mode === 'ask' ? 'ask' : 'command';
   const userId = (req as any).userId;
   const started = Date.now();
   try {
@@ -219,7 +220,8 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
         true,
         effectiveIntent,
         effectiveMemory,
-        effectiveTemp
+        effectiveTemp,
+        chatMode
       );
 
       dataStream.on('data', (chunk: Buffer) => {
@@ -269,7 +271,8 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
         false,
         effectiveIntent,
         effectiveMemory,
-        effectiveTemp
+        effectiveTemp,
+        chatMode
       );
       const reply = data.choices?.[0]?.message?.content ?? '';
       await incrementUsageDetailed(userId, {
