@@ -389,7 +389,8 @@ export async function chat(
 Ask mode is read-only: you cannot change files here, and the user wants an answer, not a rewrite.
 How to answer:
 - Answer the question directly in the first sentence, then add only what helps.
-- Explain with words first. Use code only when it makes the answer clearer: short snippets (usually under 15 lines) that show the key change, never whole files or full modules.
+- Explain with words first. Show at most one short snippet (under 12 lines) and only when it makes the answer clearer. Never write whole files, full modules or several alternative implementations.
+- Don't open with a heading. Aim for under 200 words unless the user asks for depth.
 - Point to exact file paths, function names and line areas from the context you were given.
 - When the user asks you to build, fix, change, create or write files, give a short plan (what files, what changes) and end with: "Switch to **Agent** mode and send this again, and I'll make the changes in your files with a diff you can keep or undo."
 - If you're unsure, say what you'd check rather than guessing.
