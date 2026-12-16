@@ -1,3 +1,4 @@
+import { ReplyLanguage, languageRule } from './replyLanguage';
 import axios, { AxiosInstance } from 'axios';
 import { db } from './db';
 
@@ -364,7 +365,8 @@ export async function chat(
   intent: Intent = 'build',
   projectMemory = '',
   preferredTemperature = 0.15,
-  mode: 'ask' | 'command' = 'command'
+  mode: 'ask' | 'command' = 'command',
+  replyLanguage: ReplyLanguage = 'english'
 ) {
   const teamPolicies = await db.query(
     `SELECT policy_name, policy_text, scope, priority
@@ -402,7 +404,7 @@ The user ran an explicit command (explain, fix, generate, tests, refactor and si
 - For fixes: root cause in one or two sentences, then the fix, then how to verify.
 - For refactors: preserve behavior and call out anything risky.
 - State assumptions briefly. No filler.`;
-  const sys: Message = { role: 'system', content: mode === 'ask' ? askPrompt : commandPrompt };
+  const sys: Message = { role: 'system', content: (mode === 'ask' ? askPrompt : commandPrompt) + languageRule(replyLanguage) };
   const memoryBlock = projectMemory
     ? `\nProject memory:\n${projectMemory.slice(0, 6000)}`
     : '';

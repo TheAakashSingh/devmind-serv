@@ -1,3 +1,4 @@
+import { parseReplyLanguage } from '../services/replyLanguage';
 import { Router, Request, Response } from 'express';
 import * as DS from '../services/deepseek';
 import { checkQuota, incrementUsage, incrementUsageDetailed } from '../services/quota';
@@ -188,7 +189,8 @@ aiRouter.post('/multi-refactor', async (req: Request, res: Response) => {
 
 // ── POST /v1/chat ─────────────────────────────────────────────────────────────
 aiRouter.post('/chat', async (req: Request, res: Response) => {
-  const { messages, language, stream, intent, projectMemory, mode } = req.body;
+  const { messages, language, stream, intent, projectMemory, mode, replyLanguage } = req.body;
+  const replyLang = parseReplyLanguage(replyLanguage);
   const chatMode: 'ask' | 'command' = mode === 'ask' ? 'ask' : 'command';
   const userId = (req as any).userId;
   const started = Date.now();
@@ -221,7 +223,8 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
         effectiveIntent,
         effectiveMemory,
         effectiveTemp,
-        chatMode
+        chatMode,
+        replyLang
       );
 
       dataStream.on('data', (chunk: Buffer) => {
@@ -272,7 +275,8 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
         effectiveIntent,
         effectiveMemory,
         effectiveTemp,
-        chatMode
+        chatMode,
+        replyLang
       );
       const reply = data.choices?.[0]?.message?.content ?? '';
       await incrementUsageDetailed(userId, {

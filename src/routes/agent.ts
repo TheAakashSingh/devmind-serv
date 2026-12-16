@@ -1,3 +1,4 @@
+import { parseReplyLanguage } from '../services/replyLanguage';
 import { Router, Request, Response } from 'express';
 import { db } from '../services/db';
 import { checkQuota, incrementUsageDetailed } from '../services/quota';
@@ -54,6 +55,7 @@ agentRouter.post('/step', async (req: Request, res: Response) => {
       teamPolicies,
       rules: typeof req.body?.rules === 'string' ? req.body.rules : '',
       memories: typeof req.body?.memories === 'string' ? req.body.memories : '',
+      replyLanguage: parseReplyLanguage(req.body?.replyLanguage),
     });
 
     res.json({ turnId, ...out, ms: Date.now() - started });

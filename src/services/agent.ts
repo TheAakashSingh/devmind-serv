@@ -1,3 +1,4 @@
+import { ReplyLanguage, languageRule } from './replyLanguage';
 import crypto from 'crypto';
 import { deepseekChatRaw } from './deepseek';
 
@@ -152,7 +153,7 @@ function trimToBudget(msgs: AgentMessage[]): AgentMessage[] {
 
 export async function agentStep(
   messages: AgentMessage[],
-  opts: { intent?: string; projectMemory?: string; teamPolicies?: string; temperature?: number; rules?: string; memories?: string }
+  opts: { intent?: string; projectMemory?: string; teamPolicies?: string; temperature?: number; rules?: string; memories?: string; replyLanguage?: ReplyLanguage }
 ) {
   const intent = INTENT_RULES[opts.intent || 'build'] ? opts.intent || 'build' : 'build';
   const system = [
@@ -162,6 +163,7 @@ export async function agentStep(
     opts.teamPolicies ? `\nTeam policies:\n${opts.teamPolicies}` : '',
     opts.rules ? `\n\n<project_rules>\n${opts.rules.slice(0, 12000)}\n</project_rules>` : '',
     opts.memories ? `\n\n<memories>\n${opts.memories.slice(0, 6000)}\n</memories>` : '',
+    languageRule(opts.replyLanguage || 'english'),
   ].join('');
   const data = await deepseekChatRaw({
     model: 'deepseek-chat',
