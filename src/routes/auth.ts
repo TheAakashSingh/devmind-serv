@@ -1,3 +1,4 @@
+import { quotaState, effectivePlan } from '../services/quota';
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -535,21 +536,21 @@ authRouter.get('/validate', authenticate, async (req: Request, res: Response) =>
     );
     if (!account.rows.length) return res.status(404).json({ valid: false });
 
-    const usage = await db.query(
-      "SELECT COUNT(*) as cnt FROM usage_logs WHERE user_id=$1 AND created_at > NOW() - INTERVAL '1 day'",
-      [userId]
-    );
-
-    const limits: Record<string, number> = { free: 20, solo: 100, pro: 500, team: 2000 };
-    const plan = account.rows[0].plan;
-    const used = parseInt(usage.rows[0].cnt, 10);
-    const remaining = Math.max(0, (limits[plan] || limits.free) - used);
+    const q = await quotaState(userId);
+    const ep = await effectivePlan(userId);
+    const plan = q.plan;
+    const used = q.used;
+    const remaining = q.reason === 'monthly' ? 0 : Math.max(0, q.limit - used);
 
     res.json({
       valid: true,
       plan,
       used,
       remaining,
+      limit: q.limit,
+      planExpiresAt: ep?.expiresAt || null,
+      aiBudgetUsedPct: q.budget ? Math.min(100, Math.round((q.spend / q.budget) * 100)) : 0,
+      limitReason: q.ok ? null : q.reason,
       isAdmin: account.rows[0].is_admin,
       emailVerified: Boolean(account.rows[0].email_verified_at),
     });

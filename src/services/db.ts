@@ -82,6 +82,13 @@ export async function initDb() {
 
     -- Safe column additions (idempotent)
     ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS ai_spend (
+      user_id   TEXT NOT NULL,
+      month     TEXT NOT NULL,
+      micro_usd BIGINT NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, month)
+    );
     ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN DEFAULT false;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS ip_address TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;

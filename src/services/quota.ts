@@ -1,25 +1,39 @@
 import { db } from './db';
+import { BUDGETS, monthSpend } from './costs';
 
-const LIMITS: Record<string, number> = {
+export const LIMITS: Record<string, number> = {
   free: 20,
   solo: 100,
   pro:  500,
   team: 2000,
 };
 
-export async function checkQuota(userId: string): Promise<boolean> {
-  const userRow = await db.query('SELECT plan FROM users WHERE id=$1', [userId]);
-  if (!userRow.rows.length) return false;
+/** The plan a user actually has now: paid plans fall back to free once they expire. */
+export async function effectivePlan(userId: string): Promise<{ plan: string; expiresAt: string | null } | null> {
+  const r = await db.query('SELECT plan, plan_expires_at FROM users WHERE id=$1', [userId]);
+  if (!r.rows.length) return null;
+  const { plan, plan_expires_at } = r.rows[0];
+  const expired = plan !== 'free' && plan_expires_at && new Date(plan_expires_at).getTime() < Date.now();
+  return { plan: expired ? 'free' : (plan || 'free'), expiresAt: plan_expires_at ? new Date(plan_expires_at).toISOString() : null };
+}
 
-  const plan  = userRow.rows[0].plan;
-  const limit = LIMITS[plan] ?? LIMITS.free;
+export interface QuotaState { ok: boolean; plan: string; used: number; limit: number; spend: number; budget: number; reason?: 'daily' | 'monthly' }
 
-  const usageRow = await db.query(
-    "SELECT COUNT(*) as cnt FROM usage_logs WHERE user_id=$1 AND created_at > NOW() - INTERVAL '1 day'",
-    [userId]
-  );
+export async function quotaState(userId: string): Promise<QuotaState> {
+  const ep = await effectivePlan(userId);
+  if (!ep) return { ok: false, plan: 'free', used: 0, limit: 0, spend: 0, budget: 0, reason: 'daily' };
+  const limit = LIMITS[ep.plan] ?? LIMITS.free;
+  const budget = BUDGETS[ep.plan] ?? BUDGETS.free;
+  const usageRow = await db.query("SELECT COUNT(*) as cnt FROM usage_logs WHERE user_id=$1 AND created_at > NOW() - INTERVAL '1 day'", [userId]);
   const used = parseInt(usageRow.rows[0].cnt, 10);
-  return used < limit;
+  const spend = await monthSpend(userId);
+  if (used >= limit) return { ok: false, plan: ep.plan, used, limit, spend, budget, reason: 'daily' };
+  if (spend >= budget) return { ok: false, plan: ep.plan, used, limit, spend, budget, reason: 'monthly' };
+  return { ok: true, plan: ep.plan, used, limit, spend, budget };
+}
+
+export async function checkQuota(userId: string): Promise<boolean> {
+  return (await quotaState(userId)).ok;
 }
 
 export async function incrementUsage(userId: string, action = 'api', tokens = 0) {

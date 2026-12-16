@@ -1,6 +1,6 @@
 // Client-to-code API: requirement → plan, change requests, client reports, Word exports.
 import { Router, Request, Response } from 'express';
-import { checkQuota, incrementUsage } from '../services/quota';
+import { quotaState, incrementUsage } from '../services/quota';
 import { analyzeRequirement, changeRequest, clientReport, extractText, normalisePlan, totals } from '../services/planner';
 import { proposalDocx, reportDocx, quote } from '../services/proposalDoc';
 
@@ -10,7 +10,8 @@ const uid = (req: Request) => (req as any).userId as string;
 const MAX_FILE_B64 = 7 * 1024 * 1024; // fits the 8 MB JSON body limit
 
 async function gate(req: Request, res: Response): Promise<boolean> {
-  if (!(await checkQuota(uid(req)))) { res.status(429).json({ error: 'Daily request limit reached. Upgrade your plan or try again tomorrow.' }); return false; }
+  const q = await quotaState(uid(req));
+  if (!q.ok) { res.status(429).json({ error: q.reason === 'monthly' ? 'You have used this month\'s AI allowance for your plan. Upgrade on devmind.singhjitech.com, or wait for the new month.' : 'You have used today\'s requests for your plan. Upgrade on devmind.singhjitech.com, or try again tomorrow.' }); return false; }
   return true;
 }
 

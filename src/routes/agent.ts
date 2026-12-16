@@ -1,3 +1,4 @@
+const QUOTA_MSG = 'You have reached your plan limit for now. Requests reset daily and AI usage resets monthly. Upgrade on devmind.singhjitech.com for more.';
 import { parseReplyLanguage } from '../services/replyLanguage';
 import { Router, Request, Response } from 'express';
 import { db } from '../services/db';
@@ -22,7 +23,7 @@ agentRouter.post('/step', async (req: Request, res: Response) => {
   try {
     if (!turnId) {
       if (!(await checkQuota(userId))) {
-        return res.status(429).json({ error: 'Daily quota exceeded. Upgrade your plan for more agent requests.' });
+        return res.status(429).json({ error: QUOTA_MSG });
       }
       turnId = startTurn(userId);
       await incrementUsageDetailed(userId, {

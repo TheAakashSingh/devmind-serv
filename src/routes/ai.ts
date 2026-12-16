@@ -1,3 +1,4 @@
+const QUOTA_MSG = 'You have reached your plan limit for now. Requests reset daily and AI usage resets monthly. Upgrade on devmind.singhjitech.com for more.';
 import { parseReplyLanguage } from '../services/replyLanguage';
 import { Router, Request, Response } from 'express';
 import * as DS from '../services/deepseek';
@@ -62,7 +63,7 @@ aiRouter.post('/retrieve', async (req: Request, res: Response) => {
   const { query, candidates } = req.body || {};
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const safeCandidates = Array.isArray(candidates) ? candidates.slice(0, 80) : [];
     const results = rankRelevant(String(query || ''), safeCandidates, 8);
     await incrementUsage(userId, 'retrieve');
@@ -78,7 +79,7 @@ aiRouter.post('/complete', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded. Upgrade your plan.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const completion = await DS.complete(prefix || '', suffix || '', language || 'text', fileName || 'file', projectCtx);
     await incrementUsage(userId, 'complete');
     res.json({ completion });
@@ -94,7 +95,7 @@ aiRouter.post('/action', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const result = await DS.codeAction(type, code, language || 'text', contextPrompt);
     await incrementUsage(userId, type);
     res.json({ result });
@@ -110,7 +111,7 @@ aiRouter.post('/explain-file', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const result = await DS.explainFile(content, fileName, language, projectCtx);
     await incrementUsage(userId, 'explain-file');
     res.json({ result });
@@ -126,7 +127,7 @@ aiRouter.post('/generate', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const code = await DS.generate(prompt, language || 'typescript', projectCtx);
     await incrementUsage(userId, 'generate');
     res.json({ code });
@@ -142,7 +143,7 @@ aiRouter.post('/generate-tests', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const tests = await DS.generateTests(code, language || 'typescript', fileName, projectCtx);
     await incrementUsage(userId, 'generate-tests');
     res.json({ tests });
@@ -159,7 +160,7 @@ aiRouter.post('/scaffold', async (req: Request, res: Response) => {
   console.log('[Scaffold] Request:', { type, name, language, userId });
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     console.log('[Scaffold] Calling DeepSeek...');
     const files = await DS.scaffold(type, name, language || 'typescript', projectCtx);
     console.log('[Scaffold] Done, files:', files.length);
@@ -177,7 +178,7 @@ aiRouter.post('/multi-refactor', async (req: Request, res: Response) => {
   const userId = (req as any).userId;
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const result = await DS.multiRefactor(instruction, files, language, projectCtx);
     await incrementUsage(userId, 'multi-refactor');
     res.json(result);
@@ -196,7 +197,7 @@ aiRouter.post('/chat', async (req: Request, res: Response) => {
   const started = Date.now();
   try {
     const allowed = await checkQuota(userId);
-    if (!allowed) return res.status(429).json({ error: 'Daily quota exceeded.' });
+    if (!allowed) return res.status(429).json({ error: QUOTA_MSG });
     const pref = await DS.getPreferences(userId);
     const effectiveIntent = intent || pref.defaultIntent || 'build';
     const effectiveMemory = typeof projectMemory === 'string' && projectMemory.trim().length

@@ -12,6 +12,8 @@ import { adminRouter }   from './routes/admin';
 import { agentRouter }   from './routes/agent';
 import { migrateRouter } from './routes/migrate';
 import { planRouter }    from './routes/plan';
+import { trackCost }     from './services/costs';
+import { voiceRouter }   from './routes/voice';
 import { rateLimiter, agentRateLimiter } from './middleware/rateLimiter';
 import { authenticate }  from './middleware/authenticate';
 import { initDb }        from './services/db';
@@ -42,9 +44,10 @@ app.use('/v1/auth',    authRouter);
 app.use('/v1/migrate', migrateRouter);
 app.use('/v1/billing', authenticate, billingRouter);
 app.use('/v1/admin',   authenticate, adminRouter);
-app.use('/v1/agent',   agentRateLimiter, authenticate, agentRouter);
-app.use('/v1/plan',    authenticate, planRouter);
-app.use('/v1',         authenticate, aiRouter);
+app.use('/v1/agent',   agentRateLimiter, authenticate, trackCost, agentRouter);
+app.use('/v1/plan',    authenticate, trackCost, planRouter);
+app.use('/v1/voice',   authenticate, trackCost, voiceRouter);
+app.use('/v1',         authenticate, trackCost, aiRouter);
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) =>

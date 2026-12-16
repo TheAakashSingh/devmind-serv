@@ -110,7 +110,11 @@ billingRouter.post('/verify', async (req: Request, res: Response) => {
        VALUES ($1,$2,$3,$4,$5,$6,'completed',NOW())`,
       [userId, plan, razorpay_order_id, razorpay_payment_id, amount, currency]
     );
-    await client.query('UPDATE users SET plan=$1, updated_at=NOW() WHERE id=$2', [plan, userId]);
+    // 30 days per payment; paying again while active adds 30 days to the current end date.
+    await client.query(
+      `UPDATE users SET plan=$1,
+         plan_expires_at = CASE WHEN plan=$1 AND plan_expires_at > NOW() THEN plan_expires_at + INTERVAL '30 days' ELSE NOW() + INTERVAL '30 days' END,
+         updated_at=NOW() WHERE id=$2`, [plan, userId]);
     await client.query('COMMIT');
     res.json({ success: true, plan });
   } catch (e: any) {

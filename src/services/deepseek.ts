@@ -1,3 +1,4 @@
+import { recordUsage, recordEstimate } from './costs';
 import { ReplyLanguage, languageRule } from './replyLanguage';
 import axios, { AxiosInstance } from 'axios';
 import { db } from './db';
@@ -15,7 +16,17 @@ function makeClient(): AxiosInstance {
 
 let _http: AxiosInstance | null = null;
 function http(): AxiosInstance {
-  if (!_http) { _http = makeClient(); }
+  if (!_http) {
+    _http = makeClient();
+    // Record the cost of every model call against the user making the request.
+    _http.interceptors.request.use(cfg => { (cfg as any)._chars = typeof cfg.data === 'string' ? cfg.data.length : JSON.stringify(cfg.data || '').length; return cfg; });
+    _http.interceptors.response.use(res => {
+      const d: any = res.data;
+      if (d && typeof d === 'object' && d.usage) recordUsage(d.usage);
+      else if (res.config.responseType === 'stream') recordEstimate((res.config as any)._chars || 0, 6000); // streamed reply: estimate a long answer
+      return res;
+    });
+  }
   return _http;
 }
 
