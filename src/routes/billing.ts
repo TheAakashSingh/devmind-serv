@@ -42,13 +42,16 @@ billingRouter.post('/create-order', async (req: Request, res: Response) => {
   const amount = currency === 'USD' ? PLANS[plan].usd : PLANS[plan].inr;
 
   try {
+    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+      return res.status(503).json({ error: 'Payments are being set up. Please try again later or write to official@singhjitech.com.' });
+    }
     const razorpay = getRazorpay();
     const order    = await razorpay.orders.create({
       amount,
       currency,
       notes:    { userId, plan, currency },
     });
-    res.json({ orderId: order.id, amount, currency, plan });
+    res.json({ orderId: order.id, amount, currency, plan, keyId: process.env.RAZORPAY_KEY_ID || '' });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
