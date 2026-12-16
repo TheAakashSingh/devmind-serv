@@ -167,7 +167,7 @@ export async function agentStep(
   ].join('');
   const data = await deepseekChatRaw({
     model: 'deepseek-chat',
-    messages: [{ role: 'system', content: system }, ...messages],
+    messages: [{ role: 'system', content: system }, ...messages, ...(opts.replyLanguage && opts.replyLanguage !== 'english' ? [{ role: 'system', content: languageRule(opts.replyLanguage).trim() + ' Use it for every message you write to the user; tool arguments and code stay as they are.' }] : [])],
     tools: AGENT_TOOLS,
     tool_choice: 'auto',
     temperature: opts.temperature ?? 0.1,

@@ -410,5 +410,6 @@ The user ran an explicit command (explain, fix, generate, tests, refactor and si
     : '';
   const intentBlock = `\nCurrent intent mode: ${intent}\n${intentRules[intent] || intentRules.build}`;
   const patchedSystem: Message = { role: 'system', content: `${sys.content}${intentBlock}${memoryBlock}${teamMemoryBlock}` };
-  return deepseekChat('deepseek-chat', [patchedSystem, ...messages], mode === 'ask' ? 2000 : 3500, stream, preferredTemperature);
+  const langTail: Message[] = replyLanguage === 'english' ? [] : [{ role: 'system', content: languageRule(replyLanguage).trim() + ' This applies to your next reply.' }];
+  return deepseekChat('deepseek-chat', [patchedSystem, ...messages, ...langTail], mode === 'ask' ? 2000 : 3500, stream, preferredTemperature);
 }
