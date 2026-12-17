@@ -254,6 +254,7 @@ export async function agentStep(
   } catch (e: any) {
     // If the provider rejects thinking for this conversation, carry on without it rather than failing the request.
     if (!thinking || e?.response?.status !== 400) throw e;
+    console.warn('[agent] thinking request rejected, continuing without it:', String(e?.response?.data?.error?.message || e?.message).slice(0, 300));
     thinking = false;
     const plain = { ...base, messages: base.messages.map((m: any) => { const { reasoning_content, ...rest } = m; return rest; }) };
     data = await deepseekChatRaw({ ...plain, thinking: { type: 'disabled' }, temperature: opts.temperature ?? 0.1, max_tokens: 8000 });
