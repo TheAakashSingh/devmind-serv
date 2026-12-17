@@ -265,7 +265,8 @@ export async function agentStep(
       role: 'assistant' as const,
       content: msg.content ?? null,
       tool_calls: Array.isArray(msg.tool_calls) && msg.tool_calls.length ? msg.tool_calls : undefined,
-      ...(thinking && typeof msg.reasoning_content === 'string' ? { reasoning_content: msg.reasoning_content } : {}),
+      // Always send a reasoning field in thinking mode, even empty, so the next step can keep thinking on.
+      ...(thinking ? { reasoning_content: typeof msg.reasoning_content === 'string' ? msg.reasoning_content : '' } : {}),
     },
     thinking,
     finishReason: choice?.finish_reason || null,
