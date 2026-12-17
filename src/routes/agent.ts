@@ -10,7 +10,7 @@ export const agentRouter = Router();
 
 // GET /v1/agent/tools — lets the extension check which tools this server supports.
 agentRouter.get('/tools', (_req: Request, res: Response) => {
-  res.json({ tools: AGENT_TOOLS.map((t) => t.function.name), version: 1 });
+  res.json({ tools: [...AGENT_TOOLS.map((t) => t.function.name), 'todo_write'], version: 2, thinking: process.env.AGENT_THINKING !== 'off' });
 });
 
 // POST /v1/agent/step — one model step of an agent turn.
@@ -57,6 +57,7 @@ agentRouter.post('/step', async (req: Request, res: Response) => {
       rules: typeof req.body?.rules === 'string' ? req.body.rules : '',
       memories: typeof req.body?.memories === 'string' ? req.body.memories : '',
       replyLanguage: parseReplyLanguage(req.body?.replyLanguage),
+      planTool: Array.isArray(req.body?.clientTools) && req.body.clientTools.includes('todo_write'),
     });
 
     res.json({ turnId, ...out, ms: Date.now() - started });
