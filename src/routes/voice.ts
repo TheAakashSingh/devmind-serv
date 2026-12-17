@@ -4,7 +4,7 @@ import { quotaState, incrementUsage } from '../services/quota';
 import { recordUsage } from '../services/costs';
 
 export const voiceRouter = Router();
-const MAX_BYTES = 8 * 1024 * 1024;   // about 8 minutes of compressed speech
+const MAX_BYTES = 10 * 1024 * 1024;  // 3 minutes of 16 kHz WAV from the editor, or longer compressed audio
 const MODEL = process.env.ELEVENLABS_STT_MODEL || 'scribe_v2';
 
 voiceRouter.post('/transcribe', async (req: Request, res: Response) => {
@@ -16,7 +16,7 @@ voiceRouter.post('/transcribe', async (req: Request, res: Response) => {
   if (!audio || typeof audio !== 'string') return res.status(400).json({ error: 'Send the recording as base64 in "audio".' });
   const buf = Buffer.from(audio.replace(/^data:[^,]+,/, ''), 'base64');
   if (!buf.length) return res.status(400).json({ error: 'The recording is empty.' });
-  if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'Recording is too long. Keep it under about 8 minutes.' });
+  if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'Recording is too long. Keep it under 3 minutes.' });
 
   const q = await quotaState(userId);
   if (!q.ok) return res.status(429).json({ error: 'You have reached your plan limit for now. Upgrade on devmind.singhjitech.com for more.' });

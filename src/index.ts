@@ -36,7 +36,10 @@ app.use(cors({
   origin: (origin, cb) => cb(null, !origin || allowedOrigins.size === 0 || allowedOrigins.has(origin)),
   credentials: true,
 }));
-app.use(express.json({ limit: '8mb' }));
+// Voice recordings from the editor are plain WAV, so that route accepts larger bodies.
+const jsonSmall = express.json({ limit: '8mb' });
+const jsonVoice = express.json({ limit: '14mb' });
+app.use((req, res, next) => (req.path.startsWith('/v1/voice') ? jsonVoice : jsonSmall)(req, res, next));
 app.use(rateLimiter);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
