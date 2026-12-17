@@ -160,7 +160,7 @@ export function sanitizeAgentMessages(input: unknown): AgentMessage[] {
       const msg: any = calls.length
         ? { role: 'assistant', content: m.content ? String(m.content).slice(0, 40_000) : null, tool_calls: calls }
         : { role: 'assistant', content: String(m.content ?? '').slice(0, 40_000) };
-      if (typeof m.reasoning_content === 'string' && m.reasoning_content) msg.reasoning_content = m.reasoning_content.slice(0, 30_000);
+      if (typeof m.reasoning_content === 'string') msg.reasoning_content = m.reasoning_content.slice(0, 30_000);
       out.push(msg);
     } else if (m.role === 'tool' && m.tool_call_id) {
       out.push({ role: 'tool', tool_call_id: String(m.tool_call_id).slice(0, 80), content: String(m.content ?? '').slice(0, 60_000) });
